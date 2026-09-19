@@ -1,5 +1,10 @@
 * text=auto eol=lf
 
+# Vendored third-party skill catalog (NVIDIA/skills): preserve exact bytes
+# (no EOL normalization) so upstream `skill.oms.sig` signatures stay valid,
+# and mark as vendored so GitHub excludes it from language stats and diffs.
+nvidia-skills/** -text linguist-vendored
+
 *.png binary
 *.jpg binary
 *.jpeg binary

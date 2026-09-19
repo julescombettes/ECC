@@ -1,0 +1,5 @@
+# Vendored third-party skill catalog (NVIDIA/skills), installed via
+# `npx skills add nvidia/skills --agent claude-code` and preserved verbatim so
+# its per-skill `skill.oms.sig` signatures stay valid. Third-party content is
+# not held to this repo's markdown style rules. See docs/NVIDIA-SKILLS.md.
+nvidia-skills/

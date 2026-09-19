@@ -38,7 +38,8 @@
   },
   "mcpServers": {},
   "skills": [
-    "./skills/"
+    "./skills/",
+    "./nvidia-skills/"
   ],
   "commands": [
     "./commands/"

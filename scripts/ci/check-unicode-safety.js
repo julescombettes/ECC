@@ -56,6 +56,29 @@ const writeModeSkip = new Set([
   path.normalize('tests/scripts/check-unicode-safety.test.js'),
 ]);
 
+// Vendored third-party skill catalogs are installed verbatim (e.g.
+// `nvidia-skills/`, added via `npx skills add nvidia/skills`) and carry
+// per-skill `skill.oms.sig` signatures. Rewriting them would invalidate those
+// signatures, so `--write` never touches them and their benign presentational
+// emoji (check-mark / cross-mark / warning symbols and the trailing U+FE0F
+// variation selector) are not treated as violations. The security-critical scan for invisible smuggling
+// vectors — Tag block, zero-width joiners, bidi overrides, invisible math,
+// Hangul/Mongolian fillers, BOM — STILL runs on every vendored file, because
+// "imported verbatim" is not a reason to stop looking for hidden instructions
+// in code an agent will execute.
+const VENDORED_THIRD_PARTY_ROOTS = new Set(['nvidia-skills']);
+
+function isVendoredThirdParty(relativePath) {
+  return VENDORED_THIRD_PARTY_ROOTS.has(relativePath.split(path.sep)[0]);
+}
+
+// Variation Selectors VS1–VS16 (U+FE00–U+FE0F): benign emoji presentation
+// modifiers. Exempt only inside vendored third-party trees; the host repo
+// still bans them everywhere else.
+function isVariationSelector(codePoint) {
+  return codePoint >= 0xFE00 && codePoint <= 0xFE0F;
+}
+
 const emojiRe = /(?:\p{Extended_Pictographic}|\p{Regional_Indicator})/gu;
 const allowedSymbolCodePoints = new Set([
   0x00A9,
@@ -230,9 +253,12 @@ for (const filePath of listFiles(repoRoot)) {
     continue;
   }
 
+  const vendored = isVendoredThirdParty(relativePath);
+
   if (
     writeMode &&
     !writeModeSkip.has(path.normalize(relativePath)) &&
+    !vendored &&
     canAutoWrite(relativePath)
   ) {
     const sanitized = sanitizeText(text);
@@ -243,10 +269,11 @@ for (const filePath of listFiles(repoRoot)) {
     }
   }
 
-  const fileViolations = [
-    ...collectDangerousInvisibleMatches(text),
-    ...collectMatches(text, emojiRe, 'emoji'),
-  ];
+  const invisibleMatches = collectDangerousInvisibleMatches(text).filter(
+    match => !(vendored && isVariationSelector(match.char.codePointAt(0)))
+  );
+  const emojiMatches = vendored ? [] : collectMatches(text, emojiRe, 'emoji');
+  const fileViolations = [...invisibleMatches, ...emojiMatches];
 
   for (const violation of fileViolations) {
     violations.push({
