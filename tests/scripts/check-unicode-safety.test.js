@@ -216,6 +216,63 @@ if (
   passed++;
 else failed++;
 
+// Vendored third-party skill catalogs (e.g. nvidia-skills/, added via
+// `npx skills add`) are preserved verbatim to keep their `skill.oms.sig`
+// signatures valid. Their benign presentational emoji are allowed, but the
+// security-critical invisible-smuggling scan still runs on them.
+
+if (
+  test('allows presentational emoji and variation selectors in vendored third-party trees', () => {
+    const root = makeTempRoot('ecc-unicode-vendored-ok-');
+    fs.mkdirSync(path.join(root, 'nvidia-skills', 'demo-skill'), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, 'nvidia-skills', 'demo-skill', 'SKILL.md'),
+      `# Demo\n\nStatus ${warningEmoji} ${rocketEmoji} ok\n`
+    );
+    const result = runCheck(root);
+    assert.strictEqual(result.status, 0, result.stdout + result.stderr);
+  })
+)
+  passed++;
+else failed++;
+
+if (
+  test('still flags true smuggling vectors inside vendored third-party trees', () => {
+    const root = makeTempRoot('ecc-unicode-vendored-smuggle-');
+    fs.mkdirSync(path.join(root, 'nvidia-skills', 'demo-skill'), { recursive: true });
+    const tagChar = String.fromCodePoint(0xE0041); // Tag block "ASCII smuggling"
+    fs.writeFileSync(
+      path.join(root, 'nvidia-skills', 'demo-skill', 'SKILL.md'),
+      `# Demo\n\nHidden${tagChar}instruction ${zeroWidthSpace}here\n`
+    );
+    const result = runCheck(root);
+    assert.notStrictEqual(result.status, 0, result.stdout + result.stderr);
+    assert.match(result.stderr, /dangerous-invisible U\+E0041/);
+    assert.match(result.stderr, /dangerous-invisible U\+200B/);
+  })
+)
+  passed++;
+else failed++;
+
+if (
+  test('write mode leaves vendored third-party files untouched', () => {
+    const root = makeTempRoot('ecc-unicode-vendored-write-');
+    fs.mkdirSync(path.join(root, 'nvidia-skills', 'demo-skill'), { recursive: true });
+    const filePath = path.join(root, 'nvidia-skills', 'demo-skill', 'SKILL.md');
+    const original = `# Demo\n\nStatus ${warningEmoji} preserved verbatim\n`;
+    fs.writeFileSync(filePath, original);
+    const result = runCheck(root, ['--write']);
+    assert.strictEqual(result.status, 0, result.stdout + result.stderr);
+    assert.strictEqual(
+      fs.readFileSync(filePath, 'utf8'),
+      original,
+      'vendored third-party content must be preserved byte-for-byte'
+    );
+  })
+)
+  passed++;
+else failed++;
+
 console.log(`\nPassed: ${passed}`);
 console.log(`Failed: ${failed}`);
 process.exit(failed > 0 ? 1 : 0);
